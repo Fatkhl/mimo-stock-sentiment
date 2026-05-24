@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📈 MiMo Stock Sentiment</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+            min-height: 100vh; color: #e0e0e0;
+        }
+        .container { max-width: 950px; margin: 0 auto; padding: 20px; }
+        .header { text-align: center; padding: 40px 20px; color: #00e676; }
+        .header h1 { font-size: 2.5em; margin-bottom: 10px; }
+        .header p { font-size: 1.1em; color: #80cbc4; }
+        .card {
+            background: rgba(255,255,255,0.07); backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1); border-radius: 16px;
+            padding: 30px; margin-bottom: 20px;
+            animation: slideUp 0.5s ease-out;
+        }
+        @keyframes slideUp { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+        .form-group { margin-bottom: 18px; }
+        .form-group label { display: block; font-weight: 600; margin-bottom: 6px; color: #80cbc4; }
+        .form-group input, .form-group select {
+            width: 100%; padding: 12px 16px; border: 2px solid rgba(255,255,255,0.15);
+            border-radius: 10px; font-size: 1em; background: rgba(0,0,0,0.3); color: #fff;
+        }
+        .form-group input:focus, .form-group select:focus { outline: none; border-color: #00e676; }
+        .btn {
+            background: linear-gradient(135deg, #00e676, #00bfa5); color: #0f2027;
+            border: none; padding: 14px 32px; border-radius: 10px; font-size: 1.1em;
+            font-weight: 700; cursor: pointer; width: 100%;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 5px 20px rgba(0,230,118,0.3); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .ticker-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+        .ticker-tag {
+            padding: 6px 14px; border-radius: 20px; font-size: 0.9em; cursor: pointer;
+            background: rgba(0,230,118,0.15); color: #00e676; border: 1px solid rgba(0,230,118,0.3);
+            transition: all 0.2s;
+        }
+        .ticker-tag:hover, .ticker-tag.active { background: #00e676; color: #0f2027; }
+        .stock-card {
+            background: rgba(0,0,0,0.2); border-radius: 12px; padding: 20px;
+            margin-bottom: 14px; border-left: 4px solid #00e676;
+        }
+        .stock-card.sell { border-left-color: #ff5252; }
+        .stock-card.hold { border-left-color: #ffc107; }
+        .stock-card.buy { border-left-color: #00e676; }
+        .stock-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .stock-ticker { font-size: 1.4em; font-weight: 700; color: #00e676; }
+        .recommendation-badge {
+            padding: 6px 16px; border-radius: 20px; font-weight: 700; font-size: 0.9em;
+        }
+        .rec-buy { background: rgba(0,230,118,0.2); color: #00e676; }
+        .rec-sell { background: rgba(255,82,82,0.2); color: #ff5252; }
+        .rec-hold { background: rgba(255,193,7,0.2); color: #ffc107; }
+        .score-bar { height: 8px; background: rgba(255,255,255,0.1); border-radius: 4px; margin: 10px 0; overflow: hidden; }
+        .score-fill { height: 100%; border-radius: 4px; transition: width 0.5s; }
+        .factors { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+        .factor-list { font-size: 0.9em; }
+        .factor-list h5 { margin-bottom: 6px; }
+        .bullish { color: #00e676; }
+        .bearish { color: #ff5252; }
+        .news-item {
+            background: rgba(0,0,0,0.15); padding: 12px; border-radius: 8px;
+            margin-bottom: 8px; font-size: 0.9em;
+        }
+        .outlook { background: rgba(0,230,118,0.08); padding: 20px; border-radius: 12px; margin-top: 16px; }
+        .loading { text-align: center; padding: 40px; }
+        .spinner { border: 4px solid rgba(255,255,255,0.1); border-top: 4px solid #00e676; border-radius: 50%; width: 50px; height: 50px; animation: spin 1s linear infinite; margin: 0 auto 16px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .footer { text-align: center; color: rgba(255,255,255,0.4); padding: 30px; }
+        .disclaimer { background: rgba(255,193,7,0.1); border-left: 3px solid #ffc107; padding: 14px; border-radius: 8px; margin-top: 16px; font-size: 0.85em; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📈 MiMo Stock Sentiment</h1>
+            <p>AI-Powered Financial News Sentiment Analysis</p>
+        </div>
+
+        <div class="card">
+            <h2 style="margin-bottom:16px;color:#00e676;">🔍 Stock Analysis</h2>
+            <div class="form-group">
+                <label>Enter Tickers (comma-separated)</label>
+                <input type="text" id="tickers" placeholder="e.g., AAPL, TSLA, GOOGL" value="AAPL, TSLA">
+            </div>
+            <div class="form-group">
+                <label>Quick Select</label>
+                <div class="ticker-tags">
+                    <span class="ticker-tag active" onclick="addTicker(this)">AAPL</span>
+                    <span class="ticker-tag active" onclick="addTicker(this)">TSLA</span>
+                    <span class="ticker-tag" onclick="addTicker(this)">GOOGL</span>
+                    <span class="ticker-tag" onclick="addTicker(this)">AMZN</span>
+                    <span class="ticker-tag" onclick="addTicker(this)">MSFT</span>
+                    <span class="ticker-tag" onclick="addTicker(this)">NVDA</span>
+                    <span class="ticker-tag" onclick="addTicker(this)">META</span>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Timeframe</label>
+                <select id="timeframe">
+                    <option value="1d">1 Day</option>
+                    <option value="1w" selected>1 Week</option>
+                    <option value="1m">1 Month</option>
+                    <option value="3m">3 Months</option>
+                </select>
+            </div>
+            <button class="btn" id="analyzeBtn" onclick="analyze()">📊 Analyze Sentiment</button>
+        </div>
+
+        <div id="loadingCard" class="card loading" style="display:none;">
+            <div class="spinner"></div>
+            <p style="color:#00e676;">Analyzing market sentiment...</p>
+        </div>
+
+        <div id="resultCard" style="display:none;">
+            <div class="card" id="stockScores"></div>
+            <div class="card" id="newsAnalysis"></div>
+            <div class="card" id="marketOutlook"></div>
+            <div class="card"><div class="disclaimer">⚠️ <strong>Disclaimer:</strong> This is for educational purposes only. Not financial advice. Always do your own research before investing.</div></div>
+        </div>
+
+        <div class="footer">Powered by MiMo V2.5 • Xiaomi MiMo 100T Developer Challenge</div>
+    </div>
+
+    <script>
+    function addTicker(el) {
+        el.classList.toggle('active');
+        const active = [...document.querySelectorAll('.ticker-tag.active')].map(t => t.textContent);
+        document.getElementById('tickers').value = active.join(', ');
+    }
+
+    async function analyze() {
+        const btn = document.getElementById('analyzeBtn');
+        const loading = document.getElementById('loadingCard');
+        const result = document.getElementById('resultCard');
+        btn.disabled = true; btn.textContent = '⏳ Analyzing...';
+        loading.style.display = 'block'; result.style.display = 'none';
+
+        const tickers = document.getElementById('tickers').value.split(',').map(t => t.trim().toUpperCase()).filter(t => t);
+        try {
+            const resp = await fetch('/api/analyze', {
+                method: 'POST', headers: {'Content-Type':'application/json'},
+                body: JSON.stringify({ tickers, timeframe: document.getElementById('timeframe').value })
+            });
+            const data = await resp.json();
+            loading.style.display = 'none';
+            renderResults(data);
+            result.style.display = 'block';
+        } catch(e) { loading.style.display='none'; alert('Error: '+e.message); }
+        btn.disabled = false; btn.textContent = '📊 Analyze Sentiment';
+    }
+
+    function renderResults(data) {
+        // Stock scores
+        const scoresDiv = document.getElementById('stockScores');
+        scoresDiv.innerHTML = '<h2 style="margin-bottom:16px;color:#00e676;">📊 Stock Scores</h2>';
+        for (const [ticker, info] of Object.entries(data.stock_scores || {})) {
+            const rec = info.recommendation || 'HOLD';
+            const cls = rec === 'BUY' ? 'buy' : rec === 'SELL' ? 'sell' : 'hold';
+            const score = info.sentiment_score || 0;
+            const pct = Math.min(100, Math.max(0, (score + 100) / 2));
+            const color = score > 0 ? '#00e676' : score < 0 ? '#ff5252' : '#ffc107';
+            scoresDiv.innerHTML += `
+                <div class="stock-card ${cls}">
+                    <div class="stock-header">
+                        <span class="stock-ticker">${ticker}</span>
+                        <span class="recommendation-badge rec-${cls}">${rec}</span>
+                    </div>
+                    <div class="score-bar"><div class="score-fill" style="width:${pct}%;background:${color};"></div></div>
+                    <p style="font-size:0.9em;">Score: ${score} | Confidence: ${info.confidence || 0}% | Risk: ${info.risk_level || 'medium'}</p>
+                    <p style="font-size:0.85em;color:#bbb;margin-top:6px;">${info.summary || ''}</p>
+                    <div class="factors">
+                        <div class="factor-list"><h5 class="bullish">🟢 Bullish Factors</h5>${(info.bullish_factors||[]).map(f=>'<div>• '+f+'</div>').join('')}</div>
+                        <div class="factor-list"><h5 class="bearish">🔴 Bearish Factors</h5>${(info.bearish_factors||[]).map(f=>'<div>• '+f+'</div>').join('')}</div>
+                    </div>
+                </div>`;
+        }
+
+        // News
+        const newsDiv = document.getElementById('newsAnalysis');
+        newsDiv.innerHTML = '<h2 style="margin-bottom:16px;color:#00e676;">📰 News Analysis</h2>';
+        (data.news_analysis || []).forEach(n => {
+            const emoji = (n.score||0) > 0 ? '🟢' : (n.score||0) < 0 ? '🔴' : '⚪';
+            newsDiv.innerHTML += `<div class="news-item">${emoji} <strong>${n.title || 'Untitled'}</strong> — ${n.sentiment || 'N/A'} (${n.score || 0})</div>`;
+        });
+
+        // Market outlook
+        const outlookDiv = document.getElementById('marketOutlook');
+        outlookDiv.innerHTML = `<div class="outlook"><h3 style="margin-bottom:10px;">🔮 Market Outlook</h3><p>${data.market_outlook || 'No outlook available'}</p><p style="margin-top:10px;color:#80cbc4;">Portfolio Risk: <strong>${data.portfolio_risk || 'N/A'}</strong></p></div>`;
+    }
+    </script>
+</body>
+</html>
